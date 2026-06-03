@@ -255,9 +255,24 @@ export async function getCollection(
 }
 
 export async function getCollections(): Promise<Collection[]> {
-  const res = await shopifyFetch<{
-    data: { collections: Connection<ShopifyCollection> };
-  }>({ query: getCollectionsQuery, tags: [TAGS.collections] } as never);
+  let res;
+  try {
+    res = await shopifyFetch<{
+      data: { collections: Connection<ShopifyCollection> };
+    }>({ query: getCollectionsQuery, tags: [TAGS.collections] } as never);
+  } catch {
+    // Storefront unreachable / not configured yet — keep the UI rendering.
+    return [
+      {
+        handle: '',
+        title: 'All',
+        description: 'All products',
+        seo: { title: 'All', description: 'All products' },
+        path: '/search',
+        updatedAt: new Date(0).toISOString()
+      }
+    ];
+  }
 
   const shopifyCollections = removeEdgesAndNodes(res.body.data.collections);
   const collections = [
@@ -326,15 +341,19 @@ export async function getProducts({
   reverse?: boolean;
   sortKey?: string;
 }): Promise<Product[]> {
-  const res = await shopifyFetch<{
-    data: { products: Connection<ShopifyProduct> };
-  }>({
-    query: getProductsQuery,
-    tags: [TAGS.products],
-    variables: { query, reverse, sortKey }
-  } as never);
+  try {
+    const res = await shopifyFetch<{
+      data: { products: Connection<ShopifyProduct> };
+    }>({
+      query: getProductsQuery,
+      tags: [TAGS.products],
+      variables: { query, reverse, sortKey }
+    } as never);
 
-  return reshapeProducts(removeEdgesAndNodes(res.body.data.products));
+    return reshapeProducts(removeEdgesAndNodes(res.body.data.products));
+  } catch {
+    return [];
+  }
 }
 
 export async function getProductRecommendations(
@@ -356,13 +375,18 @@ export async function getProductRecommendations(
 // ---------------------------------------------------------------------------
 
 export async function getMenu(handle: string): Promise<Menu[]> {
-  const res = await shopifyFetch<{
-    data: { menu?: { items: { title: string; url: string }[] } };
-  }>({
-    query: getMenuQuery,
-    tags: [TAGS.collections],
-    variables: { handle }
-  } as never);
+  let res;
+  try {
+    res = await shopifyFetch<{
+      data: { menu?: { items: { title: string; url: string }[] } };
+    }>({
+      query: getMenuQuery,
+      tags: [TAGS.collections],
+      variables: { handle }
+    } as never);
+  } catch {
+    return [];
+  }
 
   return (
     res.body.data.menu?.items.map((item) => ({
